@@ -47,23 +47,34 @@
 
 .hmjhi-month {
   align-items: center;
+  background: transparent;
+  border: 0;
   border-radius: 6px;
+  box-sizing: border-box;
   color: #475467;
   display: grid;
+  font-family: inherit;
   font-size: 12px;
   grid-template-columns: max-content minmax(64px, max-content) minmax(105px, 1fr);
   column-gap: 12px;
   line-height: 20px;
   padding: 6px 8px;
+  text-align: left;
+  width: 100%;
+}
+
+button.hmjhi-month {
+  appearance: none;
+  cursor: pointer;
+}
+
+button.hmjhi-month:focus-visible {
+  outline: 2px solid #0a59f7;
+  outline-offset: -2px;
 }
 
 .hmjhi-month > span {
   white-space: nowrap;
-}
-
-.hmjhi-month.is-latest {
-  background: #edf7ff;
-  color: #0a59f7;
 }
 
 .hmjhi-month.is-qualified-month {
@@ -84,8 +95,25 @@
   font-size: 14px;
 }
 
-.hmjhi-month.is-latest .hmjhi-mau strong {
+.hmjhi-month[aria-pressed="true"],
+.hmjhi-month[aria-pressed="true"] .hmjhi-mau strong {
   color: #0a59f7;
+}
+
+.hmjhi-month[aria-pressed="true"] {
+  background: #edf7ff;
+}
+
+button.hmjhi-month:hover {
+  background: #eff4ff;
+}
+
+button.hmjhi-month.is-qualified-month[aria-pressed="false"]:hover {
+  background: #d5f7e5;
+}
+
+button.hmjhi-month[aria-pressed="true"]:hover {
+  background: #dbefff;
 }
 
 .hmjhi-rating {
@@ -127,6 +155,13 @@
 .hmjhi-inline-trend-card.is-qualified {
   background: #fbfffd;
   border-color: #a9dfca;
+}
+
+.hmjhi-trend-month {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+  margin-bottom: 6px;
 }
 
 .hmjhi-trend-metrics {
@@ -232,8 +267,11 @@
 }
 
 .hmjhi-empty-trend {
+  align-content: center;
+  box-sizing: border-box;
   color: #667085;
   font-size: 13px;
+  min-height: 158px;
   padding: 24px 4px 20px;
   text-align: center;
 }

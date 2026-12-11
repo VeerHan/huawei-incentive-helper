@@ -140,25 +140,47 @@
       .replaceAll("'", '&#039;');
   }
 
-  function renderDetails(cell, details, nativeStatus) {
-    cell.querySelector(`.${EXTENSION_ID}-details`)?.remove();
+  function renderDetails(cell, details, nativeStatus, appId, currentMonthKey, showTrend) {
+    const previous = cell.querySelector(`.${EXTENSION_ID}-details`);
+    const previousMonth = previous?.dataset.appId === appId
+      ? previous.querySelector('[aria-pressed="true"]')?.dataset.month : null;
+    previous?.remove();
+
+    const year = currentMonthKey?.slice(0, 4);
+    const months = details.map((item) => ({ item, key: detailMonthKey(item.month, year) }));
+    const monthKeys = months.map(({ key }) => key).filter(Boolean).sort();
+    const selectedMonth = [previousMonth, currentMonthKey].find((key) => monthKeys.includes(key))
+      ?? monthKeys.at(-1) ?? currentMonthKey;
 
     const container = document.createElement('div');
     container.className = `${EXTENSION_ID}-details`;
+    container.dataset.appId = appId;
     container.setAttribute('aria-label', `${nativeStatus}，有效月活及评分明细`);
 
-    const latestIndex = details.length - 1;
-    details.forEach((item, index) => {
-      const line = document.createElement('div');
+    let selectedLine = null;
+    months.forEach(({ item, key }) => {
+      const line = document.createElement(key ? 'button' : 'div');
       line.className = [
         `${EXTENSION_ID}-month`,
-        index === latestIndex ? 'is-latest' : '',
         isQualifiedMonth(item) ? 'is-qualified-month' : ''
       ].filter(Boolean).join(' ');
+      if (key) {
+        line.type = 'button';
+        line.dataset.month = key;
+        line.setAttribute('aria-pressed', String(key === selectedMonth));
+        if (key === selectedMonth) selectedLine = line;
+        line.addEventListener('click', () => {
+          if (line === selectedLine) return;
+          showTrend(key);
+          selectedLine?.setAttribute('aria-pressed', 'false');
+          line.setAttribute('aria-pressed', 'true');
+          selectedLine = line;
+        });
+      }
 
       const month = document.createElement('span');
       month.className = `${EXTENSION_ID}-month-label`;
-      month.textContent = `${item.month}月`;
+      month.textContent = `${item.month.replace(/月$/, '')}月`;
 
       const mau = document.createElement('span');
       mau.className = `${EXTENSION_ID}-mau`;
@@ -182,6 +204,7 @@
     status.textContent = `页面判定：${nativeStatus}`;
     container.appendChild(status);
     cell.appendChild(container);
+    showTrend(selectedMonth);
   }
 
   function renderFailure(cell, message) {
@@ -250,11 +273,11 @@
     if (!match) return null;
     const month = Number(match[2]);
     if (month < 1 || month > 12) return null;
-    return `${match[1] ?? fallbackYear}-${String(month).padStart(2, '0')}`;
+    const year = match[1] ?? fallbackYear;
+    return year ? `${year}-${String(month).padStart(2, '0')}` : null;
   }
 
-  function cacheDailySnapshot(appName, appId, details) {
-    const date = getSnapshotDate();
+  function cacheDailySnapshot(appName, appId, details, date = getSnapshotDate()) {
     if (!date) {
       return;
     }
@@ -321,14 +344,17 @@
       maxValue += margin;
     }
 
-    const xFor = (index) => (
-      padding.left + (points.length === 1 ? plotWidth / 2 : (index / (points.length - 1)) * plotWidth)
+    const timeFor = (point) => Date.parse(`${point.date}T00:00:00Z`);
+    const firstTime = timeFor(points[0]);
+    const duration = timeFor(points.at(-1)) - firstTime;
+    const xFor = (point) => (
+      padding.left + (duration ? (timeFor(point) - firstTime) / duration : 0.5) * plotWidth
     );
     const yFor = (value) => (
       padding.top + ((maxValue - value) / (maxValue - minValue)) * plotHeight
     );
-    const coordinates = points.map((point, index) => ({
-      x: xFor(index),
+    const coordinates = points.map((point) => ({
+      x: xFor(point),
       y: yFor(Number(point.mau)),
       ...point
     }));
@@ -352,11 +378,14 @@
     const labels = coordinates.map((point, index) => {
       const delta = dailyDelta(points, point);
       const labelOffset = points.length > 14 && index % 2 === 1 ? 15 : 9;
+      const hitRadius = Math.min(10,
+        (point.x - (coordinates[index - 1]?.x ?? -Infinity)) / 2,
+        ((coordinates[index + 1]?.x ?? Infinity) - point.x) / 2);
       return `
         <g class="hmjhi-point-group" data-date="${escapeHtml(point.date)}" data-mau="${escapeHtml(String(point.mau))}" data-delta="${delta === null ? '' : delta}">
           <circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="3.5" class="hmjhi-chart-point" />
           <text x="${point.x.toFixed(1)}" y="${(point.y - labelOffset).toFixed(1)}" text-anchor="middle" class="hmjhi-point-label">${point.mau}</text>
-          <circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${Math.min(10, points.length > 1 ? plotWidth / (points.length - 1) / 2 : 10).toFixed(1)}" fill="transparent" pointer-events="all" />
+          <circle cx="${point.x.toFixed(1)}" cy="${point.y.toFixed(1)}" r="${hitRadius.toFixed(1)}" fill="transparent" pointer-events="all" />
         </g>
       `;
     }).join('');
@@ -373,38 +402,58 @@
         <path d="${areaPath}" class="hmjhi-chart-area" style="fill: url(#${gradientId})" />
         <path d="${path}" class="hmjhi-chart-line" />
         ${labels}
-        <text x="${padding.left}" y="${height - 7}" text-anchor="start" class="hmjhi-axis-label">${escapeHtml(points[0].date.slice(5))}</text>
-        <text x="${width - padding.right}" y="${height - 7}" text-anchor="end" class="hmjhi-axis-label">${escapeHtml(points.at(-1).date.slice(5))}</text>
+        ${points.length === 1
+          ? `<text x="${xFor(points[0])}" y="${height - 7}" text-anchor="middle" class="hmjhi-axis-label">${escapeHtml(points[0].date.slice(5))}</text>`
+          : `<text x="${padding.left}" y="${height - 7}" text-anchor="start" class="hmjhi-axis-label">${escapeHtml(points[0].date.slice(5))}</text>
+             <text x="${width - padding.right}" y="${height - 7}" text-anchor="end" class="hmjhi-axis-label">${escapeHtml(points.at(-1).date.slice(5))}</text>`}
       </svg>
     `;
   }
 
-  function buildTrendCard(appId, details, nativeStatus) {
+  function buildTrendCard(appId, details, nativeStatus, monthKey, currentMonthKey) {
     const store = readHistoryStore();
     const app = store?.profiles[activeProfileId]?.apps[appId];
-    const monthKeys = Object.keys(app?.months ?? {}).sort();
-    const currentMonthKey = getSnapshotDate()?.slice(0, 7);
-    const monthKey = monthKeys.includes(currentMonthKey)
-      ? currentMonthKey
-      : monthKeys.at(-1);
-    const points = monthKey ? app.months[monthKey] : [];
-
-    const qualifiedMonth = details.find(isQualifiedMonth) ?? null;
+    const cachedPoints = app?.months?.[monthKey];
+    const points = Array.isArray(cachedPoints) ? cachedPoints : [];
+    const gradientId = `${EXTENSION_ID}-area-${appId}`;
+    const year = currentMonthKey?.slice(0, 4);
     const isQualified = nativeStatus === '满足';
 
-    if (!points?.length) {
+    if (monthKey && monthKey !== currentMonthKey) {
+      const detail = details.find((item) => detailMonthKey(item.month, year) === monthKey);
+      const mau = detail?.mau ?? '暂无';
+      const gap = /^\d+$/.test(mau) ? Math.max(0, GOAL_MAU - Number(mau)) : '暂无';
+      const qualified = isQualified && Boolean(detail && isQualifiedMonth(detail));
+      return {
+        isQualified: qualified,
+        markup: `
+          <div class="hmjhi-trend-month">${monthKey.replace('-', '/')}月</div>
+          <div class="hmjhi-trend-metrics">
+            <div><span>有效月活</span><strong>${escapeHtml(mau)}</strong></div>
+            <div><span>距400月活还差</span><strong>${gap}</strong></div>
+            <div><span>月末评分</span><strong>${escapeHtml(detail?.rating ?? '暂无')}</strong></div>
+            <div><span>评分个数</span><strong>${escapeHtml(detail?.ratingCount ?? '暂无')}</strong></div>
+          </div>
+          ${points.length
+            ? buildTrendSvg(points, gradientId, qualified ? '#0b9b6c' : '#0a59f7')
+            : '<div class="hmjhi-empty-trend">本机暂无该月的逐日记录。</div>'}
+        `
+      };
+    }
+
+    if (!points.length) {
       return {
         isQualified,
         markup: '<div class="hmjhi-empty-trend">今天尚未形成可缓存的数据。</div>'
       };
     }
 
+    const qualifiedMonth = details.find(isQualifiedMonth) ?? null;
     const latest = points.at(-1);
     const goalPlan = getGoalPlan(monthKey, latest.date, latest.mau);
     const dailyNeededLabel = goalPlan.dailyNeeded === null
       ? '本月已结束'
       : `${Number(goalPlan.dailyNeeded.toFixed(1))}/天`;
-    const gradientId = `${EXTENSION_ID}-area-${appId.slice(-8)}`;
     const metrics = isQualified && qualifiedMonth
       ? `
         <div><span>激励状态</span><strong class="hmjhi-qualified-value">已达标</strong></div>
@@ -439,21 +488,21 @@
     header.querySelector('.tips-icon')?.remove();
     const label = header.querySelector('.t-cell > span');
     if (label) {
-      label.textContent = '本月每日趋势';
+      label.textContent = '每日月活趋势';
     } else {
-      header.innerHTML = '<div class="t-cell"><span>本月每日趋势</span></div>';
+      header.innerHTML = '<div class="t-cell"><span>每日月活趋势</span></div>';
     }
     headerRow.appendChild(header);
   }
 
-  function renderInlineTrend(row, appId, details, nativeStatus) {
+  function renderInlineTrend(row, appId, details, nativeStatus, monthKey, currentMonthKey) {
     let cell = row.querySelector(`:scope > .${EXTENSION_ID}-trend-cell`);
     if (!cell) {
       cell = document.createElement('td');
       cell.className = `${EXTENSION_ID}-trend-cell`;
       row.appendChild(cell);
     }
-    const card = buildTrendCard(appId, details, nativeStatus);
+    const card = buildTrendCard(appId, details, nativeStatus, monthKey, currentMonthKey);
     cell.innerHTML = `<section class="${EXTENSION_ID}-inline-trend-card${card.isQualified ? ' is-qualified' : ''}">${card.markup}</section>`;
   }
 
@@ -500,9 +549,12 @@
     if (!details.length) {
       throw new Error('详情中没有月份数据');
     }
-    renderDetails(statusCell, details, nativeStatus);
-    cacheDailySnapshot(appName, appId, details);
-    renderInlineTrend(row, appId, details, nativeStatus);
+    const snapshotDate = getSnapshotDate();
+    const currentMonthKey = snapshotDate?.slice(0, 7);
+    cacheDailySnapshot(appName, appId, details, snapshotDate);
+    renderDetails(statusCell, details, nativeStatus, appId, currentMonthKey, (monthKey) => {
+      renderInlineTrend(row, appId, details, nativeStatus, monthKey, currentMonthKey);
+    });
   }
 
   async function collect(table, force = false) {

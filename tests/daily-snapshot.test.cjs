@@ -50,12 +50,42 @@ test('新网页年月格式正常缓存昨天数据并更新图表和测算，�
   assert.equal(points[1].mau, 212);
   assert.equal(points[1].source, 'page');
   assert.deepEqual(store.profiles.legacy, snapshot.initial.profiles.legacy);
-  const { markup } = snapshot.buildTrendCard(appId, details, '暂不满足');
+  const { markup } = snapshot.buildTrendCard(appId, details, '暂不满足', '2026-11', '2026-11');
   assert.match(markup, /data-date="2026-11-12" data-mau="212" data-delta="27"/);
   assert.match(markup, /本月剩余天数<\/span><strong>18天/);
   assert.match(markup, /本月有效月活<\/span><strong>212/);
   assert.match(markup, /距400月活还差<\/span><strong>188/);
   assert.match(markup, /日均还需新增<\/span><strong class="hmjhi-daily-target">10.4\/天/);
+});
+
+test('历史月份仅展示所选年月的逐日记录及华为月末汇总', () => {
+  const snapshot = loadSnapshot({ date: '2026-11-11', mau: 185, source: 'page' });
+  const details = [
+    { month: '2026/11', mau: '419', rating: '4.8', ratingCount: '20' },
+    { month: '2027/11', mau: '22', rating: '暂无', ratingCount: '暂无' }
+  ];
+  snapshot.context.document.body.innerText = '数据统计截至 2027-11-02 23:59';
+  snapshot.cacheDailySnapshot('测试应用', appId, details);
+  const card = snapshot.buildTrendCard(appId, details, '满足', '2026-11', '2027-11');
+  assert.equal(card.isQualified, true);
+  assert.match(card.markup, /2026\/11月/);
+  assert.match(card.markup, /有效月活<\/span><strong>419/);
+  assert.match(card.markup, /月末评分<\/span><strong>4\.8/);
+  assert.match(card.markup, /data-date="2026-11-11" data-mau="185"/);
+  assert.doesNotMatch(card.markup, /data-date="2027-11-02"|本月剩余天数/);
+  assert.deepEqual(snapshot.read().profiles.liang.apps[appId].months['2026-11'], [oldPoint]);
+});
+
+test('没有逐日记录的月份保留月汇总，不借用其他月份的数据点', () => {
+  const snapshot = loadSnapshot();
+  const details = [{ month: '2026/10', mau: '0', rating: '0', ratingCount: '0' }];
+  const historical = snapshot.buildTrendCard(appId, details, '暂不满足', '2026-10', '2026-12');
+  assert.match(historical.markup, /有效月活<\/span><strong>0/);
+  assert.match(historical.markup, /本机暂无该月的逐日记录/);
+  assert.doesNotMatch(historical.markup, /<svg/);
+  const current = snapshot.buildTrendCard(appId, details, '暂不满足', '2026-12', '2026-12');
+  assert.match(current.markup, /今天尚未形成可缓存的数据/);
+  assert.doesNotMatch(current.markup, /<svg/);
 });
 
 test('兼容旧月份格式和带年月的月份，不接受无效月份', () => {
