@@ -162,6 +162,7 @@
       const line = document.createElement(key ? 'button' : 'div');
       line.className = [
         `${EXTENSION_ID}-month`,
+        key && key !== currentMonthKey ? 'is-historical-month' : '',
         isQualifiedMonth(item) ? 'is-qualified-month' : ''
       ].filter(Boolean).join(' ');
       if (key) {
@@ -326,7 +327,7 @@
     return Number(point.mau) - Number(previous.mau);
   }
 
-  function buildTrendSvg(points, gradientId, color) {
+  function buildTrendSvg(points, gradientId) {
     const width = 404;
     const height = 158;
     const padding = { left: 34, right: 18, top: 26, bottom: 28 };
@@ -394,8 +395,8 @@
       <svg class="hmjhi-chart${chartDensityClass}" viewBox="0 0 ${width} ${height}" aria-label="每日有效月活折线图">
         <defs>
           <linearGradient id="${gradientId}" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${color}" stop-opacity="0.22" />
-            <stop offset="100%" stop-color="${color}" stop-opacity="0.02" />
+            <stop offset="0%" stop-color="var(--hmjhi-trend-color)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--hmjhi-trend-color)" stop-opacity="0.02" />
           </linearGradient>
         </defs>
         ${grid}
@@ -426,8 +427,9 @@
       const qualified = isQualified && Boolean(detail && isQualifiedMonth(detail));
       return {
         isQualified: qualified,
+        isHistorical: true,
         markup: `
-          <div class="hmjhi-trend-month">${monthKey.replace('-', '/')}月</div>
+          <div class="hmjhi-trend-month">历史月份 · ${monthKey.replace('-', '/')}月</div>
           <div class="hmjhi-trend-metrics">
             <div><span>有效月活</span><strong>${escapeHtml(mau)}</strong></div>
             <div><span>距400月活还差</span><strong>${gap}</strong></div>
@@ -435,7 +437,7 @@
             <div><span>评分个数</span><strong>${escapeHtml(detail?.ratingCount ?? '暂无')}</strong></div>
           </div>
           ${points.length
-            ? buildTrendSvg(points, gradientId, qualified ? '#0b9b6c' : '#0a59f7')
+            ? buildTrendSvg(points, gradientId)
             : '<div class="hmjhi-empty-trend">本机暂无该月的逐日记录。</div>'}
         `
       };
@@ -471,7 +473,7 @@
       isQualified,
       markup: `
         <div class="hmjhi-trend-metrics">${metrics}</div>
-        ${buildTrendSvg(points, gradientId, isQualified ? '#0b9b6c' : '#0a59f7')}
+        ${buildTrendSvg(points, gradientId)}
       `
     };
   }
@@ -503,7 +505,7 @@
       row.appendChild(cell);
     }
     const card = buildTrendCard(appId, details, nativeStatus, monthKey, currentMonthKey);
-    cell.innerHTML = `<section class="${EXTENSION_ID}-inline-trend-card${card.isQualified ? ' is-qualified' : ''}">${card.markup}</section>`;
+    cell.innerHTML = `<section class="${EXTENSION_ID}-inline-trend-card${card.isHistorical ? ' is-historical' : card.isQualified ? ' is-qualified' : ''}">${card.markup}</section>`;
   }
 
   function resolveCurrentProfile(table) {
@@ -641,6 +643,7 @@
         const delta = point.dataset.delta;
         changeValue.textContent = delta === '' || delta === undefined
           ? '暂无' : (Number(delta) > 0 ? `+${delta}` : delta);
+        tooltip.classList.toggle('is-historical', Boolean(point.closest('.is-historical')));
         tooltip.classList.toggle('is-qualified', Boolean(point.closest('.is-qualified')));
       }
       tooltip.hidden = false;

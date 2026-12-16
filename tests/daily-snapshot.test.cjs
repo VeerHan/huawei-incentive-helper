@@ -29,7 +29,7 @@ function loadSnapshot(point = oldPoint) {
   assert.ok(startup > 0);
   vm.runInNewContext(source.slice(0, startup) + `
     activeProfileId = 'liang';
-    globalThis.snapshot = { cacheDailySnapshot, buildTrendCard, detailMonthKey };
+    globalThis.snapshot = { cacheDailySnapshot, buildTrendCard, renderInlineTrend, detailMonthKey };
   })();`, context);
   return { ...context.snapshot, read: () => JSON.parse(values.get(storageKey)), context, initial };
 }
@@ -122,4 +122,19 @@ test('页面采集仍保留手动锁定值', () => {
   const snapshot = loadSnapshot(manual);
   snapshot.cacheDailySnapshot('测试应用', appId, [{ month: '2026/11', mau: '212' }]);
   assert.deepEqual(snapshot.read().profiles.liang.apps[appId].months['2026-11'], [manual]);
+});
+
+test('切换月份时历史图表使用独立配色，切回当月恢复达标或普通样式', () => {
+  const snapshot = loadSnapshot();
+  const cell = {};
+  const row = { querySelector: () => cell };
+  const details = [{ month: '2026/11', mau: '419', rating: '4.8', ratingCount: '20' }];
+  for (const status of ['满足', '暂不满足']) {
+    snapshot.renderInlineTrend(row, appId, details, status, '2026-11', '2026-12');
+    assert.match(cell.innerHTML, /hmjhi-inline-trend-card is-historical"/);
+    assert.match(cell.innerHTML, /历史月份 · 2026\/11月/);
+    snapshot.renderInlineTrend(row, appId, details, status, '2026-11', '2026-11');
+    assert.doesNotMatch(cell.innerHTML, /is-historical|历史月份/);
+    assert.equal(cell.innerHTML.includes('is-qualified'), status === '满足');
+  }
 });

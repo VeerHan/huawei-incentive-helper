@@ -68,8 +68,14 @@ button.hmjhi-month {
   cursor: pointer;
 }
 
+button.hmjhi-month.is-historical-month {
+  --hmjhi-selected-color: #7c3aed;
+  --hmjhi-selected-bg: #f3efff;
+  --hmjhi-selected-hover: #ede5ff;
+}
+
 button.hmjhi-month:focus-visible {
-  outline: 2px solid #0a59f7;
+  outline: 2px solid var(--hmjhi-selected-color, #0a59f7);
   outline-offset: -2px;
 }
 
@@ -97,11 +103,11 @@ button.hmjhi-month:focus-visible {
 
 .hmjhi-month[aria-pressed="true"],
 .hmjhi-month[aria-pressed="true"] .hmjhi-mau strong {
-  color: #0a59f7;
+  color: var(--hmjhi-selected-color, #0a59f7);
 }
 
 .hmjhi-month[aria-pressed="true"] {
-  background: #edf7ff;
+  background: var(--hmjhi-selected-bg, #edf7ff);
 }
 
 button.hmjhi-month:hover {
@@ -113,7 +119,7 @@ button.hmjhi-month.is-qualified-month[aria-pressed="false"]:hover {
 }
 
 button.hmjhi-month[aria-pressed="true"]:hover {
-  background: #dbefff;
+  background: var(--hmjhi-selected-hover, #dbefff);
 }
 
 .hmjhi-rating {
@@ -142,6 +148,26 @@ button.hmjhi-month[aria-pressed="true"]:hover {
   font-size: 12px;
 }
 
+.hmjhi-inline-trend-card,
+.hmjhi-hover-tooltip {
+  --hmjhi-trend-color: #0a59f7;
+}
+
+.hmjhi-inline-trend-card.is-qualified,
+.hmjhi-hover-tooltip.is-qualified {
+  --hmjhi-trend-color: #0b9b6c;
+}
+
+.hmjhi-inline-trend-card.is-historical,
+.hmjhi-hover-tooltip.is-historical {
+  --hmjhi-trend-color: #7c3aed;
+}
+
+.hmjhi-inline-trend-card.is-historical {
+  background: #fcfaff;
+  border-color: #c4b5fd;
+}
+
 .hmjhi-inline-trend-card {
   background: #fff;
   border: 1px solid #d9e2f0;
@@ -158,6 +184,7 @@ button.hmjhi-month[aria-pressed="true"]:hover {
 }
 
 .hmjhi-trend-month {
+  color: var(--hmjhi-trend-color);
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
@@ -231,7 +258,7 @@ button.hmjhi-month[aria-pressed="true"]:hover {
 
 .hmjhi-chart-line {
   fill: none;
-  stroke: #0a59f7;
+  stroke: var(--hmjhi-trend-color);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 2.5;
@@ -239,16 +266,8 @@ button.hmjhi-month[aria-pressed="true"]:hover {
 
 .hmjhi-chart-point {
   fill: #fff;
-  stroke: #0a59f7;
+  stroke: var(--hmjhi-trend-color);
   stroke-width: 2;
-}
-
-.hmjhi-inline-trend-card.is-qualified .hmjhi-chart-line {
-  stroke: #0b9b6c;
-}
-
-.hmjhi-inline-trend-card.is-qualified .hmjhi-chart-point {
-  stroke: #0b9b6c;
 }
 
 .hmjhi-point-label {
@@ -302,8 +321,7 @@ body.hmjhi-collecting > .common-modal {
 .hmjhi-hover-date { margin-bottom: 5px; font-weight: 600; }
 .hmjhi-hover-metric { display: flex; align-items: center; justify-content: flex-start; gap: 8px; }
 .hmjhi-hover-metric span { color: #667085; }
-.hmjhi-hover-metric strong { color: #0a59f7; font-size: 15px; font-variant-numeric: tabular-nums; }
-.hmjhi-hover-tooltip.is-qualified .hmjhi-hover-metric strong { color: #0b9b6c; }
+.hmjhi-hover-metric strong { color: var(--hmjhi-trend-color); font-size: 15px; font-variant-numeric: tabular-nums; }
 .hmjhi-point-group:hover .hmjhi-chart-point { stroke-width: 3; }
 
 .hmjhi-hover-change { margin-top: 3px; }
