@@ -3,12 +3,10 @@
 }
 
 .hmjhi-data-table th:nth-child(4),
-.hmjhi-data-table th:nth-child(5),
 .hmjhi-data-table th:nth-child(6),
 .hmjhi-data-table th:nth-child(7),
 .hmjhi-data-table th:nth-child(8),
 .hmjhi-data-table td:nth-child(4),
-.hmjhi-data-table td:nth-child(5),
 .hmjhi-data-table td:nth-child(6),
 .hmjhi-data-table td:nth-child(7),
 .hmjhi-data-table td:nth-child(8),
@@ -20,28 +18,33 @@
   min-width: 1200px;
 }
 
-.hmjhi-data-table th:nth-child(2),
-.hmjhi-data-table td:nth-child(2) {
-  padding-left: 12px !important;
-  padding-right: 12px !important;
+/* 在原表的 1200px 内保留首次上架时间和完整的趋势卡片。 */
+.hmjhi-data-table :is(th, td):nth-child(-n+3),
+.hmjhi-data-table :is(th, td):nth-child(5) {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
 }
 
-.hmjhi-trend-header {
-  min-width: 460px;
-  width: 460px;
+.hmjhi-data-table th:first-child { width: 176px; }
+.hmjhi-data-table th:nth-child(2) { width: 182px; }
+.hmjhi-data-table th:nth-child(3) { width: 272px !important; }
+.hmjhi-data-table th:nth-child(5) { width: 100px; }
+
+.hmjhi-trend-header,
+.hmjhi-trend-cell {
+  width: 468px;
 }
 
 .hmjhi-trend-cell {
   padding: 12px !important;
   vertical-align: top !important;
-  width: 460px;
 }
 
 .hmjhi-details {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-width: 300px;
+  min-width: 0;
   padding: 6px 0;
 }
 
@@ -55,7 +58,7 @@
   display: grid;
   font-family: inherit;
   font-size: 12px;
-  grid-template-columns: max-content minmax(64px, max-content) minmax(105px, 1fr);
+  grid-template-columns: max-content minmax(64px, max-content) max-content;
   column-gap: 12px;
   line-height: 20px;
   padding: 6px 8px;
@@ -151,6 +154,11 @@ button.hmjhi-month[aria-pressed="true"]:hover {
 .hmjhi-inline-trend-card,
 .hmjhi-hover-tooltip {
   --hmjhi-trend-color: #0a59f7;
+}
+
+.hmjhi-inline-trend-card.is-mau-reached,
+.hmjhi-hover-tooltip.is-mau-reached {
+  --hmjhi-trend-color: #ff2d55;
 }
 
 .hmjhi-inline-trend-card.is-qualified,

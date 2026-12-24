@@ -138,3 +138,21 @@ test('切换月份时历史图表使用独立配色，切回当月恢复达标�
     assert.equal(cell.innerHTML.includes('is-qualified'), status === '满足');
   }
 });
+
+test('当月满 400 且暂不满足时单独配色，历史月份和华为已满足状态优先', () => {
+  const snapshot = loadSnapshot();
+  const cell = {};
+  const row = { querySelector: () => cell };
+  const render = (mau, status = '暂不满足', month = '2026-11') => {
+    const details = [{ month: '2026/10', mau: '500' }, { month: '2026/11', mau }];
+    snapshot.cacheDailySnapshot('测试应用', appId, details);
+    snapshot.renderInlineTrend(row, appId, details, status, month, '2026-11');
+    return cell.innerHTML.split('"')[1];
+  };
+  assert.equal(render('399'), 'hmjhi-inline-trend-card');
+  assert.equal(render('400'), 'hmjhi-inline-trend-card is-mau-reached');
+  assert.equal(render('409', '暂不满足', '2026-10'), 'hmjhi-inline-trend-card is-historical');
+  assert.equal(render('409'), 'hmjhi-inline-trend-card is-mau-reached');
+  assert.equal(render('409', '满足'), 'hmjhi-inline-trend-card is-qualified');
+  assert.equal(render('暂无'), 'hmjhi-inline-trend-card');
+});

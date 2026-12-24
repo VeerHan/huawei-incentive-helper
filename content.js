@@ -278,15 +278,16 @@
     return year ? `${year}-${String(month).padStart(2, '0')}` : null;
   }
 
-  function cacheDailySnapshot(appName, appId, details, date = getSnapshotDate()) {
-    if (!date) {
-      return;
-    }
+  function currentMonthDetail(details, date) {
+    if (!date) return;
     const monthKey = date.slice(0, 7);
-    const currentMonth = details.find((item) => detailMonthKey(item.month, date.slice(0, 4)) === monthKey);
-    if (!currentMonth || !/^\d+$/.test(currentMonth.mau)) {
-      return;
-    }
+    return details.find((item) => detailMonthKey(item.month, date.slice(0, 4)) === monthKey
+      && /^\d+$/.test(item.mau));
+  }
+
+  function cacheDailySnapshot(appName, appId, details, date = getSnapshotDate()) {
+    const currentMonth = currentMonthDetail(details, date);
+    if (!currentMonth) return;
 
     const store = readHistoryStore();
     if (!store) return;
@@ -294,7 +295,7 @@
       date,
       appName,
       appId,
-      month: monthKey,
+      month: date.slice(0, 7),
       mau: Number(currentMonth.mau),
       rating: currentMonth.rating === '暂无' ? null : currentMonth.rating,
       ratingCount: currentMonth.ratingCount === '暂无' ? null : currentMonth.ratingCount,
@@ -505,7 +506,16 @@
       row.appendChild(cell);
     }
     const card = buildTrendCard(appId, details, nativeStatus, monthKey, currentMonthKey);
-    cell.innerHTML = `<section class="${EXTENSION_ID}-inline-trend-card${card.isHistorical ? ' is-historical' : card.isQualified ? ' is-qualified' : ''}">${card.markup}</section>`;
+    let trendClass = '';
+    if (card.isHistorical) {
+      trendClass = ' is-historical';
+    } else if (card.isQualified) {
+      trendClass = ' is-qualified';
+    } else if (nativeStatus === '暂不满足'
+      && Number(currentMonthDetail(details, currentMonthKey)?.mau) >= GOAL_MAU) {
+      trendClass = ' is-mau-reached';
+    }
+    cell.innerHTML = `<section class="${EXTENSION_ID}-inline-trend-card${trendClass}">${card.markup}</section>`;
   }
 
   function resolveCurrentProfile(table) {
@@ -645,6 +655,7 @@
           ? '暂无' : (Number(delta) > 0 ? `+${delta}` : delta);
         tooltip.classList.toggle('is-historical', Boolean(point.closest('.is-historical')));
         tooltip.classList.toggle('is-qualified', Boolean(point.closest('.is-qualified')));
+        tooltip.classList.toggle('is-mau-reached', Boolean(point.closest('.is-mau-reached')));
       }
       tooltip.hidden = false;
       const bounds = tooltip.getBoundingClientRect();
